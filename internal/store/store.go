@@ -155,6 +155,13 @@ func open(ctx context.Context, path, role string, migrations fs.FS, options Opti
 		base.recovery = err
 		return base, fmt.Errorf("%w: open %s store: %w", ErrRecoveryMode, role, err)
 	}
+	// Setting busy_timeout is connection-local and precedes quick_check so a
+	// transient SQLite lock (e.g., immediate reopen after Close on macOS) waits
+	// instead of spuriously failing quick_check with SQLITE_BUSY.
+	if err := configureBusyTimeout(ctx, db); err != nil {
+		base.recovery = err
+		return base, fmt.Errorf("%w: open %s store: %w", ErrRecoveryMode, role, err)
+	}
 	// Both checks are read-only and deliberately precede journal_mode=WAL. An
 	// unrelated SQLite database must be rejected without changing its bytes,
 	// sidecars, schema, or data merely because it was passed to SpareRunner.
@@ -199,6 +206,10 @@ func configure(ctx context.Context, db *sql.DB) error {
 	if foreignKeys != 1 {
 		return errors.New("verify foreign keys: pragma remained disabled")
 	}
+	return configureBusyTimeout(ctx, db)
+}
+
+func configureBusyTimeout(ctx context.Context, db *sql.DB) error {
 	if _, err := db.ExecContext(ctx, fmt.Sprintf("PRAGMA busy_timeout=%d", sqliteBusyTimeoutMilliseconds)); err != nil {
 		return fmt.Errorf("set busy timeout: %w", err)
 	}
@@ -600,6 +611,9 @@ func validateDatabase(ctx context.Context, path, role string) error {
 		return err
 	}
 	defer db.Close()
+	if err := configureBusyTimeout(ctx, db); err != nil {
+		return err
+	}
 	if err := validateIntegrity(ctx, db); err != nil {
 		return err
 	}

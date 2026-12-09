@@ -26,7 +26,7 @@ type AppClientConfig struct {
 }
 
 // Client is the only production implementation that imports the official
-// github.com/actions/scaleset v0.4.0 dependency.
+// github.com/actions/scaleset v0.5.0 dependency.
 type Client struct {
 	client                    *scaleset.Client
 	newSessionRetryableClient func() *retryablehttp.Client
@@ -69,7 +69,7 @@ func NewAppClient(config AppClientConfig) (*Client, error) {
 			CommitSHA: config.CommitSHA,
 			Subsystem: config.Subsystem,
 		},
-	}, scaleset.WithRetryableHTTPClint(newRetryableClient()))
+	}, scaleset.WithHTTPClient(newRetryableClient().HTTPClient), scaleset.WithRetry(scaleset.RetryConfig{Max: 0}))
 	if err != nil {
 		return nil, fmt.Errorf("creating GitHub scale-set client: %w", err)
 	}
@@ -304,7 +304,7 @@ func (c *Client) OpenMessageSession(ctx context.Context, scaleSetID ScaleSetID, 
 			return nil, ErrInvalidSession
 		}
 		open = func(ctx context.Context, id int, owner string, retryableClient *retryablehttp.Client) (*scaleset.MessageSessionClient, error) {
-			return c.client.MessageSessionClient(ctx, id, owner, scaleset.WithRetryMax(0), scaleset.WithRetryableHTTPClint(retryableClient))
+			return c.client.MessageSessionClient(ctx, id, owner, scaleset.WithRetry(scaleset.RetryConfig{Max: 0}), scaleset.WithHTTPClient(retryableClient.HTTPClient))
 		}
 	}
 	session, err := contain(func() (*scaleset.MessageSessionClient, error) {

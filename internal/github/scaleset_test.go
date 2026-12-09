@@ -2,6 +2,10 @@ package github
 
 import (
 	"context"
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/x509"
+	"encoding/pem"
 	"errors"
 	"net/http"
 	"strings"
@@ -12,7 +16,20 @@ import (
 	"github.com/hashicorp/go-retryablehttp"
 )
 
+func testRSAPrivateKeyPEM(t *testing.T) string {
+	t.Helper()
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatalf("rsa.GenerateKey() error = %v", err)
+	}
+	return string(pem.EncodeToMemory(&pem.Block{
+		Type:  "RSA PRIVATE KEY",
+		Bytes: x509.MarshalPKCS1PrivateKey(key),
+	}))
+}
+
 func TestNewAppClientAcceptsOnlyGitHubDotComScopes(t *testing.T) {
+	privateKeyPEM := testRSAPrivateKeyPEM(t)
 	validURLs := []string{
 		"https://github.com/example-org",
 		"https://github.com/example-org/sparerunner",
@@ -23,7 +40,7 @@ func TestNewAppClientAcceptsOnlyGitHubDotComScopes(t *testing.T) {
 				GitHubConfigURL: configURL,
 				ClientID:        "client-id",
 				InstallationID:  1,
-				PrivateKey:      NewAppPrivateKey("private-key-canary"),
+				PrivateKey:      NewAppPrivateKey(privateKeyPEM),
 			})
 			if err != nil {
 				t.Fatalf("NewAppClient() error = %v", err)
