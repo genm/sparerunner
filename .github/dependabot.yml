@@ -88,3 +88,13 @@ updates:
       - dependency-name: "*"
         update-types:
           - "version-update:semver-major"
+      # Playwright 1.63 stopped publishing @playwright/experimental-ct-react, so
+      # @playwright/test cannot move past 1.62 while the component tests still use
+      # it (a second playwright-core breaks every test() call). Hold both until the
+      # component tests move to the gallery pattern, then drop these entries.
+      - dependency-name: "@playwright/test"
+        versions:
+          - ">= 1.63.0"
+      - dependency-name: "@playwright/experimental-ct-react"
+        versions:
+          - ">= 1.63.0"
