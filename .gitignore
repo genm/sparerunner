@@ -3,6 +3,8 @@
 .vscode/
 
 # Go
+/sprun
+/sprun.exe
 /bin/
 /dist/
 /licenses/
