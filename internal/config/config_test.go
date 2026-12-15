@@ -714,3 +714,21 @@ type failingConfigReader struct {
 func (reader failingConfigReader) Read([]byte) (int, error) {
 	return 0, errors.New(reader.message)
 }
+
+// A display name accepted as ordinary JSON text must survive YAML export and
+// re-import even if YAML gives the same unquoted characters a special tag.
+func TestYAMLExportPreservesLiteralDisplayName(t *testing.T) {
+	t.Parallel()
+	fixture := configurationFixture()
+	fixture.Nodes[0].DisplayName = "<<"
+
+	body, err := EncodeJSON(fixture)
+	if err != nil {
+		t.Fatalf("encode configuration: %v", err)
+	}
+	config, err := DecodeJSON(bytes.NewReader(body))
+	if err != nil {
+		t.Fatalf("decode JSON: %v", err)
+	}
+	requireCodecFixpoint(t, config)
+}
