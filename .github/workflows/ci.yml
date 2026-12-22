@@ -144,6 +144,7 @@ jobs:
           shellcheck --severity=style
           scripts/*.sh
           packaging/macos/*.sh
+          packaging/linux/*.sh
           test/live/linux/run.sh
           test/live/macos/run.sh
 
