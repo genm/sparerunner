@@ -19,7 +19,7 @@ This test runs the root ownership-handoff path inside a disposable, networkless
 container, so it needs a Docker-compatible runtime (Docker Desktop, OrbStack, or
 Colima) with a running daemon.
 
-It is not part of `just check-push`, so you can push without it; required CI runs
+It is not part of `mise run check-push`, so you can push without it; required CI runs
 it on every pull request.
 MESSAGE
   exit 1

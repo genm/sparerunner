@@ -29,7 +29,7 @@ builds:
       - CGO_ENABLED=0
     # GoReleaser adds neither of these by default, so without them the released
     # binaries are the only ones in the project not built reproducibly: every
-    # other build path (`just build`, scripts/cross-build.sh, and CI) already
+    # other build path (`mise run build`, scripts/cross-build.sh, and CI) already
     # passes -trimpath. Pinning the modification time and the recorded build date
     # to the commit is what lets a third party rebuild a tag and get the same
     # bytes, which is the claim the release footer makes.
@@ -56,7 +56,7 @@ builds:
       - CGO_ENABLED=0
     # GoReleaser adds neither of these by default, so without them the released
     # binaries are the only ones in the project not built reproducibly: every
-    # other build path (`just build`, scripts/cross-build.sh, and CI) already
+    # other build path (`mise run build`, scripts/cross-build.sh, and CI) already
     # passes -trimpath. Pinning the modification time and the recorded build date
     # to the commit is what lets a third party rebuild a tag and get the same
     # bytes, which is the claim the release footer makes.

@@ -22,7 +22,7 @@ syft version
 goreleaser release --snapshot --clean
 # GoReleaser creates the dependency license/NOTICE bundle under licenses/ and
 # invokes Syft to generate one CycloneDX JSON document beside every archive.
-just check-release-artifacts dist
+mise run check-release-artifacts dist
 ```
 
 `scripts/check-release-artifacts.sh` verifies all six archives, the SHA-256
@@ -50,7 +50,7 @@ Before pushing the tag, the release owner must validate the separately captured
 task-014 manifest from the trusted Linux/macOS/Windows sandbox:
 
 ```bash
-just validate-release-evidence output/release-evidence/task-014.json
+mise run validate-release-evidence output/release-evidence/task-014.json
 ```
 
 This command must return zero on the exact trusted commit that will be tagged.

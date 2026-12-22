@@ -66,7 +66,7 @@ func newNativeDarwinCredentialStore() nativeDarwinCredentialStore {
 	// binary that is a per-build cdhash. A rebuilt binary therefore still gets a
 	// login-password prompt until the partition list is emptied. Signed releases
 	// carry a stable team identifier, so this only bites local development —
-	// see `just trust-macos-keychain`.
+	// see the macOS Keychain section in CONTRIBUTING.md.
 	return nativeDarwinCredentialStore{
 		keychain: keychain.New(
 			keychain.WithAccessMode(keychain.TrustAll),

@@ -201,13 +201,13 @@ Inside this repository, build and run from source rather than installing:
 
 ```bash
 go run ./cmd/sprun --help
-just build            # writes bin/sprun
-just check            # the full gate: lint, typecheck, test, build
+mise run build  # writes bin/sprun
+mise run check  # the full gate: lint, typecheck, test, build
 ```
 
 The Linux vertical tests drive the real binaries in containers:
 
 ```bash
-just test-enrollment-cli-linux
-just test-node-availability-linux
+mise run test-enrollment-cli-linux
+mise run test-node-availability-linux
 ```

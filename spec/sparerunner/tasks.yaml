@@ -39,7 +39,7 @@ tasks:
       - go.sum
       - internal/buildinfo
       - internal/webui
-      - justfile
+      - mise-tasks.toml
       - lefthook.yml
       - process-compose.yaml
       - spec/sparerunner
@@ -49,7 +49,7 @@ tasks:
     status: done
     acceptance:
       - The requirements, design, and task vocabulary are consistent and executable.
-      - "`just check` succeeds and emits machine-readable Go and Vitest results."
+      - "`mise run check` succeeds and emits machine-readable Go and Vitest results."
       - "`sprun` and `sparerunner-agent` cross-compile for supported Linux, macOS, and Windows targets."
       - Required CI always reports and uses only GitHub-hosted runners.
 
@@ -226,7 +226,7 @@ tasks:
       - internal/platform/linux
       - internal/store
       - internal/transport
-      - justfile
+      - mise-tasks.toml
       - scripts/test-platform-linux.sh
       - test/live/linux
       - web/src/App.tsx
@@ -729,7 +729,7 @@ tasks:
       - packaging
       - web
       - extensions/raycast
-      - justfile
+      - mise-tasks.toml
       - scripts
       - .goreleaser.yaml
       - .github
@@ -768,7 +768,7 @@ tasks:
       - docs
       - cmd/sprun
       - .goreleaser.yaml
-      - justfile
+      - mise-tasks.toml
       - scripts
       - packaging
       - extensions/raycast
@@ -835,7 +835,7 @@ tasks:
       - test/verification
       - test/fault
       - scripts
-      - justfile
+      - mise-tasks.toml
     ci_targets: [lint, test, build]
     status: done
     notes:
@@ -856,7 +856,7 @@ tasks:
       - A fuzz target that exists but is not scheduled in the nightly matrix fails a test, so fuzzing coverage cannot be lost silently.
       - The whole module passes under the race detector with shuffled repetition, including the two packages required CI excludes, and no test reports a loaded machine as a product failure.
       - No surface added here runs on a pull request event, so a change is never gated or delayed by verification of code it does not touch.
-      - Nothing added here gates a merge, and every local command that reproduces it is listed in the justfile.
+      - Nothing added here gates a merge, and every local command that reproduces it is listed in mise-tasks.toml.
       - Workflow auditing runs the same pinned version locally and in CI.
   - id: task-026
     title: Freeze task identity and define the branch strategy

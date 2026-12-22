@@ -14,17 +14,17 @@ or implementation patch.
 
 ```bash
 mise trust
-just bootstrap
-just check
+mise run bootstrap
+mise run check
 ```
 
-`just bootstrap` installs every pinned tool, all three JavaScript projects'
+`mise run bootstrap` installs every pinned tool, all three JavaScript projects'
 dependencies, the Playwright browser that component tests need, and the Git
 hooks. It is the only setup command; running the individual `pnpm install` lines
-by hand leaves the browser missing and `just check` failing on a step you did not
+by hand leaves the browser missing and `mise run check` failing on a step you did not
 change.
 
-One prerequisite is not installable by `mise`: `just check` runs the privileged
+One prerequisite is not installable by `mise`: `mise run check` runs the privileged
 Linux runner boundary test inside a disposable, networkless container, so it needs
 a Docker-compatible runtime (Docker Desktop, OrbStack, or Colima) with a running
 daemon. Without one that step fails with an explicit message rather than being
@@ -36,13 +36,13 @@ runs it on every pull request.
 `.mise.toml`, so a version never drifts between your machine and the required
 gate.
 
-`just --list` shows every recipe:
+`mise tasks` lists every task:
 
-- `just check-push` is what the pre-push hook enforces. It is everything that
-  works after a clean `just bootstrap` with no daemon running.
-- `just check` adds the privileged Linux boundary test and Playwright component
+- `mise run check-push` is what the pre-push hook enforces. It is everything that
+  works after a clean `mise run bootstrap` with no daemon running.
+- `mise run check` adds the privileged Linux boundary test and Playwright component
   tests.
-- `just check-ci` adds the race detector and the vulnerability scan, which is
+- `mise run check-ci` adds the race detector and the vulnerability scan, which is
   what required CI blocks on.
 
 The README lists the local command for each CI job, so a red pull request can be
@@ -191,8 +191,8 @@ normal-path test and a fail-closed test. Follow `SECURITY.md` for private disclo
 do not open a public issue for a suspected vulnerability.
 
 A change that parses input from an operator, a peer, or GitHub belongs behind a
-fuzz target. `just test` runs the committed seed corpus of every target, and
-`just fuzz` generates new inputs locally.
+fuzz target. `mise run test` runs the committed seed corpus of every target, and
+`mise run fuzz` generates new inputs locally.
 
 The nightly `Deep verification` workflow spends the free hosted capacity that a
 pull request cannot afford to wait for: each fuzz target for far longer, and the
@@ -200,4 +200,4 @@ whole module under the race detector with shuffled repetition on all three
 operating systems. It runs on a schedule and on `workflow_dispatch` only, so it
 never re-checks a pull request's unrelated surface, and it gates nothing. A
 finding there is a defect in shipped behavior, not in one proposed change.
-`just fuzz` reproduces the fuzzing locally.
+`mise run fuzz` reproduces the fuzzing locally.

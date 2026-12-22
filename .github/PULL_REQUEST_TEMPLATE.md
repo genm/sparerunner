@@ -38,7 +38,7 @@ Task: task-NNN
 ## Checklist
 
 - [ ] The specification is updated first when behavior changes: requirements, then design, then the task graph.
-- [ ] `just check` passes locally.
+- [ ] `mise run check` passes locally.
 - [ ] No new secret, credential, JIT material, or `Authorization` header can reach SQLite, logs, metrics, UI, YAML, or diagnostics.
 - [ ] Security-sensitive paths fail closed, and a failure is never replaced by an empty healthy response.
 - [ ] No new user-visible limit, quota, or timeout without a platform contract, demonstrated risk, or measured boundary behind it.
