@@ -154,50 +154,50 @@ take later are recorded under Future Direction in the
 
 ## Development
 
-Prerequisites are pinned by `mise`, and `just bootstrap` installs all of them:
+Prerequisites are pinned by `mise`, and `mise run bootstrap` installs all of them:
 
 ```bash
 mise trust
-just bootstrap
-just check
+mise run bootstrap
+mise run check
 ```
 
-`just check` also needs a Docker-compatible runtime for the privileged Linux
+`mise run check` also needs a Docker-compatible runtime for the privileged Linux
 runner boundary test. [CONTRIBUTING.md](CONTRIBUTING.md) covers setup in full,
 including what to do without one.
 
-`just --list` shows every recipe. The ones you need most:
+`mise tasks` lists every task. The ones you need most:
 
 ```bash
-just check       # formatting, lint, tests, and builds
-just check-ci    # everything the required CI gate proves, including the race detector
-just lint        # Go, Web, workflows, shell, and committed secrets
-just build-all   # cross-compile controller and agent
-just check-release-artifacts dist # verify a GoReleaser bundle, checksums, and SBOMs
-just dev         # Vite Web UI only through Process Compose
+mise run check                         # formatting, lint, tests, and builds
+mise run check-ci                      # everything the required CI gate proves, including the race detector
+mise run lint                          # Go, Web, workflows, shell, and committed secrets
+mise run build-all                     # cross-compile controller and agent
+mise run check-release-artifacts dist  # verify a GoReleaser bundle, checksums, and SBOMs
+mise run dev                           # Vite Web UI only through Process Compose
 ```
 
-Every required CI check has a `just` recipe that runs the same thing locally, so
+Every required CI check has a `mise` task that runs the same thing locally, so
 a red pull request can always be reproduced without pushing again:
 
 | CI job | Local command |
 | --- | --- |
-| Static analysis | `just lint-workflows`, `just lint-shell`, `just lint-secrets` |
-| Generated contracts | `just generate-api-check`, `just generate-web-check` |
-| Go quality | `just fmt-check`, `just test-go` |
-| Lint Go (per GOOS) | `just lint-go` (host only; set `GOOS` for another target) |
-| Go race detector | `just test-race` |
-| Go vulnerability scan | `just vulncheck` |
-| Privileged Linux runner boundary | `just test-platform-linux` |
-| Web quality | `just lint-web`, `pnpm --dir web typecheck`, `pnpm --dir web test:ci`, `just check-npm-policy` |
+| Static analysis | `mise run lint-workflows`, `mise run lint-shell`, `mise run lint-secrets` |
+| Generated contracts | `mise run generate-api-check`, `mise run generate-web-check` |
+| Go quality | `mise run fmt-check`, `mise run test-go` |
+| Lint Go (per GOOS) | `mise run lint-go` (host only; set `GOOS` for another target) |
+| Go race detector | `mise run test-race` |
+| Go vulnerability scan | `mise run vulncheck` |
+| Privileged Linux runner boundary | `mise run test-platform-linux` |
+| Web quality | `mise run lint-web`, `pnpm --dir web typecheck`, `pnpm --dir web test:ci`, `mise run check-npm-policy` |
 | Web component tests | `pnpm --dir web test:ct` |
-| Raycast extension | `just lint-raycast` |
-| Management journey | `just test-management-ui-linux`, `just smoke-embedded-ui-linux` |
-| Cross-build | `just build-all` |
+| Raycast extension | `mise run lint-raycast` |
+| Management journey | `mise run test-management-ui-linux`, `mise run smoke-embedded-ui-linux` |
+| Cross-build | `mise run build-all` |
 
-`just test-enrollment-cli-linux` runs the actual controller and agent CLI binaries
+`mise run test-enrollment-cli-linux` runs the actual controller and agent CLI binaries
 inside a restricted Linux container and verifies join, reconnect, and join-code
-non-persistence. `just dev` still starts only the Web UI; it does not imply that
+non-persistence. `mise run dev` still starts only the Web UI; it does not imply that
 the management API or controller-backed UI flows are available.
 
 Tests write machine-readable results below `output/test-results/`, which is ignored

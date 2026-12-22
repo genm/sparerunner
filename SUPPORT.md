@@ -37,8 +37,8 @@ There is no supported release to install. Build from source:
 
 ```bash
 mise trust
-just bootstrap
-just build
+mise run bootstrap
+mise run build
 ```
 
 [CONTRIBUTING.md](CONTRIBUTING.md) covers local setup in full, including the

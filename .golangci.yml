@@ -7,7 +7,7 @@ run:
   # Windows job-object and ACL code, the macOS Keychain and workspace code — never
   # compile on Linux, so a host-only run never parses them. The `go-lint` job in
   # .github/workflows/ci.yml fans this config out over GOOS=linux/darwin/windows
-  # on one runner. Locally, `just lint-go` covers the host only; set GOOS to check
+  # on one runner. Locally, `mise run lint-go` covers the host only; set GOOS to check
   # another target.
 
 linters:

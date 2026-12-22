@@ -107,7 +107,7 @@ this layout already answers them:
 | Runtime | Go 1.27.5 pinned with `mise`; one Go module |
 | GitHub | `github.com/actions/scaleset` v0.4.0 behind `internal/github` |
 | CLI | Cobra |
-| Daily commands | `just`; Process Compose for local processes; lefthook for local gates |
+| Daily commands | `mise` tasks; Process Compose for local processes; lefthook for local gates |
 | Agent transport | `net/http`, `coder/websocket`, node certificates, mDNS discovery |
 | Node-local control | Unix domain socket or Windows named pipe with OS peer-identity checks; optional cgo tray binary built natively per platform |
 | Launcher integration | Optional macOS Raycast extension in TypeScript over the versioned `sprun node --json` contract, with no stored credentials |
@@ -1355,7 +1355,7 @@ secrets, or raw environment snapshots.
   disconnected stop and pending resume, and the precedence of controller `Draining`,
   `Quarantined`, and `Revoked` over a local `Accepting`
 
-Test evidence is emitted as JSON or JUnit and aggregated by `just check`. Debug
+Test evidence is emitted as JSON or JUnit and aggregated by `mise run check`. Debug
 artifacts have explicit short retention and are uploaded only on failure.
 
 ### Continuous verification surfaces

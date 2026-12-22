@@ -29,7 +29,7 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 if [[ ! -f "${embedded_assets}/index.html" ]]; then
-  echo "embedded Web UI is missing; run 'just generate-web'" >&2
+  echo "embedded Web UI is missing; run 'mise run generate-web'" >&2
   exit 1
 fi
 
@@ -38,6 +38,6 @@ pnpm --dir "${repo_root}/web" exec vite build \
   --emptyOutDir
 
 if ! diff -ru "${embedded_assets}" "${scratch_dir}/assets"; then
-  echo "embedded Web UI is stale; run 'just generate-web'" >&2
+  echo "embedded Web UI is stale; run 'mise run generate-web'" >&2
   exit 1
 fi

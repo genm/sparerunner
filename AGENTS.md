@@ -56,13 +56,13 @@ These instructions supplement the user-scope rules. The closest specification un
 
 ## Commands and verification
 
-- Set up with `just bootstrap`, which installs the pinned tools, every JavaScript
+- Set up with `mise run bootstrap`, which installs the pinned tools, every JavaScript
   project's dependencies, the Playwright browser, and the Git hooks.
-- Use `just fmt`, `just lint`, `just test`, `just build`, and `just check`.
-  `just check-push` is the pre-push subset; `just check-ci` is the full required
-  gate including the race detector and the vulnerability scan. `just --list`
-  shows every recipe and the README maps each CI job to its local command.
-- `just check` must emit machine-readable test evidence under
+- Use `mise run fmt`, `mise run lint`, `mise run test`, `mise run build`, and `mise run check`.
+  `mise run check-push` is the pre-push subset; `mise run check-ci` is the full required
+  gate including the race detector and the vulnerability scan. `mise tasks`
+  lists every task and the README maps each CI job to its local command.
+- `mise run check` must emit machine-readable test evidence under
   `output/test-results/`.
 - Enabling a new linter is its own change with its own remediation.
   `.golangci.yml` and `web/.oxlintrc.json` record, with measured counts, which
@@ -75,7 +75,7 @@ These instructions supplement the user-scope rules. The closest specification un
 - Required pull-request CI uses GitHub-hosted runners only. Real SpareRunner nodes are
   limited to trusted protected-branch and release workflows.
 - Untrusted decoding boundaries carry a fuzz target that asserts a differential
-  property, not only the absence of a panic. Run them with `just fuzz`; the
+  property, not only the absence of a panic. Run them with `mise run fuzz`; the
   nightly deep-verification workflow runs the same targets far longer, and a
   target missing from its matrix fails a test.
 - Verification that only needs wall-clock time belongs in
