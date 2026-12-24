@@ -2,7 +2,7 @@
 go = "1.27.5"
 node = "26.15.1"
 pnpm = "10.33.0"
-lefthook = "2.1.10"
+lefthook = "2.3.3"
 process-compose = "1.120.0"
 actionlint = "1.7.12"
 zizmor = "1.28.0"
