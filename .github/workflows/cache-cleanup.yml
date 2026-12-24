@@ -66,7 +66,7 @@ jobs:
             esac
             number="${ref#refs/pull/}"
             number="${number%/*}"
-            if printf '%s\n' "${open}" | grep -qx "${number}"; then
+            if grep -qx "${number}" <<<"${open}"; then
               continue
             fi
             printf 'deleting cache %s (%s MiB) from closed pull request %s\n' \
