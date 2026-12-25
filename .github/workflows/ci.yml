@@ -38,7 +38,7 @@ jobs:
   # the fallthrough, so a change to how the gates run runs every gate.
   changes:
     name: Detect what changed
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     outputs:
       go: ${{ steps.filter.outputs.go }}
@@ -104,7 +104,7 @@ jobs:
   # history for secrets, and a documentation commit can still carry one.
   static:
     name: Static analysis (workflows and shell)
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
       # Full history so the secret scan can see a credential that was committed
@@ -159,7 +159,7 @@ jobs:
     name: Generated contracts
     needs: changes
     if: ${{ needs.changes.outputs.go == 'true' || needs.changes.outputs.web == 'true' }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
       - name: Check out repository
@@ -203,7 +203,7 @@ jobs:
     name: Go quality
     needs: changes
     if: ${{ needs.changes.outputs.go == 'true' }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     steps:
       - name: Check out repository
@@ -307,7 +307,7 @@ jobs:
     name: Lint Go (GOOS=${{ matrix.goos }})
     needs: changes
     if: ${{ needs.changes.outputs.go == 'true' }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -360,7 +360,7 @@ jobs:
     name: Go race detector (concurrency-owning packages)
     needs: changes
     if: ${{ needs.changes.outputs.go == 'true' }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     steps:
       - name: Check out repository
@@ -403,7 +403,7 @@ jobs:
     name: Go vulnerability scan
     needs: changes
     if: ${{ needs.changes.outputs.go == 'true' }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
       - name: Check out repository
@@ -434,7 +434,7 @@ jobs:
     name: Privileged Linux runner boundary
     needs: changes
     if: ${{ needs.changes.outputs.go == 'true' }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
       - name: Check out repository
@@ -464,7 +464,7 @@ jobs:
     name: Web quality
     needs: changes
     if: ${{ needs.changes.outputs.web == 'true' }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
       - name: Check out repository
@@ -517,7 +517,7 @@ jobs:
     name: Raycast extension
     needs: changes
     if: ${{ needs.changes.outputs.raycast == 'true' }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
       - name: Check out repository
@@ -550,7 +550,7 @@ jobs:
     name: Web component tests
     needs: changes
     if: ${{ needs.changes.outputs.web == 'true' }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     steps:
       - name: Check out repository
@@ -616,7 +616,7 @@ jobs:
     name: Management journey in a real browser
     needs: changes
     if: ${{ needs.changes.outputs.go == 'true' || needs.changes.outputs.web == 'true' }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     steps:
       - name: Check out repository
@@ -766,7 +766,7 @@ jobs:
     name: Cross-build (all supported targets)
     needs: changes
     if: ${{ needs.changes.outputs.go == 'true' }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
       - name: Check out repository
@@ -820,7 +820,7 @@ jobs:
       - raycast
       - go
       - cross-build
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:
       # Fails closed: failure and cancelled always leave the required check red.

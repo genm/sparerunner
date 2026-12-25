@@ -34,7 +34,7 @@ concurrency:
 jobs:
   fuzz:
     name: Fuzz ${{ matrix.target }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     # A GitHub-hosted job is capped at six hours, so even the longest selectable
     # budget leaves room for the build and the corpus restore.
     timeout-minutes: 300
