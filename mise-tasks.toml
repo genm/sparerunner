@@ -105,8 +105,6 @@ description = 'Scan the repository history for committed secrets'
 shell = 'bash -euo pipefail -c'
 run = 'gitleaks git --redact --exit-code 1 --config .gitleaks.toml'
 
-# pnpm reads the .npmrc of the directory it installs in, so a policy written only
-# at the repository root is silently off for every `pnpm --dir` install.
 [check-npm-policy]
 description = 'Prove the npm supply-chain policy is in effect for every pnpm project'
 shell = 'bash -euo pipefail -c'

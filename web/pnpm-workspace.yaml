@@ -1,0 +1,7 @@
+# Keep React types visible to Playwright's component-test declarations.
+virtualStoreType: project
+engineStrict: true
+minimumReleaseAge: 1440
+strictPeerDependencies: true
+allowBuilds:
+  msw: false
