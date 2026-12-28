@@ -39,9 +39,6 @@
   },
   "engines": {
     "node": "^26.15.1",
-    "pnpm": ">=10.33.0"
-  },
-  "pnpm": {
-    "onlyBuiltDependencies": []
+    "pnpm": "12.31.0"
   }
 }
