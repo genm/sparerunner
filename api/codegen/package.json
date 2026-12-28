@@ -13,13 +13,6 @@
   },
   "engines": {
     "node": "^26.15.1",
-    "pnpm": ">=10.33.0"
-  },
-  "pnpm": {
-    "onlyBuiltDependencies": [],
-    "overrides": {
-      "brace-expansion": "5.1.6",
-      "js-yaml": "4.3.3"
-    }
+    "pnpm": "12.31.0"
   }
 }

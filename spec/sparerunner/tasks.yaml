@@ -26,7 +26,8 @@ tasks:
       - .editorconfig
       - .gitignore
       - .mise.toml
-      - .npmrc
+      - api/codegen/pnpm-workspace.yaml
+      - web/pnpm-workspace.yaml
       - AGENTS.md
       - CODE_OF_CONDUCT.md
       - CONTRIBUTING.md

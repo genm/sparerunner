@@ -61,11 +61,10 @@ updates:
     commit-message:
       prefix: chore(deps)
       prefix-development: chore(deps-dev)
-    # Mirrors the `minimum-release-age=1440` policy already set in .npmrc, so a
-    # freshly published — possibly compromised — version is not proposed on the
-    # day it lands.
+    # Keep automated update proposals outside the first week of a release.
+    # Both pnpm projects also enforce a 24-hour minimum at install time.
     cooldown:
-      default-days: 1
+      default-days: 7
     groups:
       npm-production:
         dependency-type: production
