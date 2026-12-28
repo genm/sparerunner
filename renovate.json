@@ -1,0 +1,34 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "timezone": "Asia/Tokyo",
+  "schedule": ["before 6am on Monday"],
+  "minimumReleaseAge": "7 days",
+  "prConcurrentLimit": 3,
+  "prHourlyLimit": 0,
+  "packageRules": [
+    {
+      "description": "Combine all non-major updates in one pull request, and open it even while other pull requests wait",
+      "matchUpdateTypes": ["minor", "patch", "pin", "digest", "pinDigest"],
+      "groupName": "all non-major dependencies",
+      "groupSlug": "all-minor-patch",
+      "prConcurrentLimit": 0
+    },
+    {
+      "description": "Open major updates only after approval in the dependency dashboard",
+      "matchUpdateTypes": ["major"],
+      "dependencyDashboardApproval": true
+    },
+    {
+      "description": "Keep the Playwright runner on the version of the component test package, which has no newer release",
+      "matchPackageNames": ["@playwright/test", "playwright", "playwright-core"],
+      "groupName": null,
+      "dependencyDashboardApproval": true
+    },
+    {
+      "description": "Review the runner scale set client on its own, as in dependabot.yml",
+      "matchPackageNames": ["github.com/actions/scaleset"],
+      "groupName": null
+    }
+  ]
+}
