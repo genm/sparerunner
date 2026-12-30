@@ -1,3 +1,5 @@
+# One dependency store shared by every checkout on the machine; each checkout keeps its own dependency graph.
+virtualStoreType: global
 engineStrict: true
 minimumReleaseAge: 1440
 strictPeerDependencies: true
