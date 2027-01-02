@@ -1470,11 +1470,43 @@ func TestAgentBrokerHeartbeatNeverReplaysAnOlderFullJournal(t *testing.T) {
 	}
 }
 
+// observedReadinessConsumer records through next and then reports the committed
+// value, so a test can wait for the durable observation itself.
+func observedReadinessConsumer(
+	next AgentReadinessConsumer,
+) (AgentReadinessConsumer, <-chan bool) {
+	observed := make(chan bool, 4)
+	return AgentReadinessConsumerFunc(func(
+		ctx context.Context,
+		nodeID domain.NodeID,
+		snapshotDigest string,
+		ready bool,
+	) error {
+		if err := next.HandleAgentReadiness(ctx, nodeID, snapshotDigest, ready); err != nil {
+			return err
+		}
+		observed <- ready
+		return nil
+	}), observed
+}
+
+func awaitReadinessObservation(t *testing.T, observed <-chan bool) bool {
+	t.Helper()
+	select {
+	case ready := <-observed:
+		return ready
+	case <-time.After(3 * time.Second):
+		t.Fatal("readiness lease expiry was not durably observed")
+		return false
+	}
+}
+
 func TestAgentBrokerReadinessLeaseExpiresWithoutDroppingOnlineSnapshot(t *testing.T) {
 	snapshots := &recordingSnapshotConsumer{}
 	consumers := acceptingAgentConsumers(newRecordingUpdateConsumer())
 	consumers.Snapshot = snapshots
-	consumers.Readiness = snapshots
+	readiness, observed := observedReadinessConsumer(snapshots)
+	consumers.Readiness = readiness
 	broker := NewAgentBrokerWithOptions(1, consumers, AgentBrokerOptions{
 		ReadinessLease: 30 * time.Millisecond,
 	})
@@ -1484,11 +1516,8 @@ func TestAgentBrokerReadinessLeaseExpiresWithoutDroppingOnlineSnapshot(t *testin
 		Arch:              domain.ArchAMD64,
 		NativeRunnerReady: true,
 	})
-	_, _, changed := broker.Readiness("node-1")
-	select {
-	case <-changed.Done():
-	case <-time.After(time.Second):
-		t.Fatal("readiness lease did not expire")
+	if awaitReadinessObservation(t, observed) {
+		t.Fatal("lease expiry durably observed a ready node")
 	}
 	snapshot, online, _ := broker.Readiness("node-1")
 	if !online || snapshot.NativeRunnerReady {
@@ -1501,6 +1530,127 @@ func TestAgentBrokerReadinessLeaseExpiresWithoutDroppingOnlineSnapshot(t *testin
 	if err := <-serveResult; !errors.Is(err, ErrAgentDisconnected) {
 		t.Fatalf("serve result = %v", err)
 	}
+}
+
+func TestAgentBrokerReadinessLeaseRevokesCapacityBeforeDurableObservation(t *testing.T) {
+	snapshots := &recordingSnapshotConsumer{}
+	consumers := acceptingAgentConsumers(newRecordingUpdateConsumer())
+	consumers.Snapshot = snapshots
+	entered := make(chan struct{})
+	release := make(chan struct{})
+	consumers.Readiness = AgentReadinessConsumerFunc(func(
+		ctx context.Context,
+		nodeID domain.NodeID,
+		snapshotDigest string,
+		ready bool,
+	) error {
+		close(entered)
+		select {
+		case <-release:
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+		return snapshots.HandleAgentReadiness(ctx, nodeID, snapshotDigest, ready)
+	})
+	// The test expires the lease itself, so wall-clock time cannot order it.
+	broker := NewAgentBrokerWithOptions(1, consumers, AgentBrokerOptions{
+		ReadinessLease: time.Hour,
+	})
+	session, serveResult := startReadyBrokerSessionWithSnapshot(t, broker, AgentSnapshot{
+		NodeID:            "node-1",
+		OS:                domain.OSLinux,
+		Arch:              domain.ArchAMD64,
+		NativeRunnerReady: true,
+	})
+	_, _, changed := broker.Readiness("node-1")
+	expired := make(chan struct{})
+	go func() {
+		defer close(expired)
+		expireBrokerReadinessLease(t, broker, "node-1")
+	}()
+	select {
+	case <-entered:
+	case <-time.After(3 * time.Second):
+		t.Fatal("lease expiry did not reach the durable observer")
+	}
+	if changed.Err() == nil {
+		t.Fatal("readiness context stayed live while the durable observer stalled")
+	}
+	snapshot, online, _ := broker.Readiness("node-1")
+	if !online || snapshot.NativeRunnerReady {
+		t.Fatalf("stalled expiry = online:%t ready:%t", online, snapshot.NativeRunnerReady)
+	}
+	if !snapshots.last().NativeRunnerReady {
+		t.Fatal("durable observation preceded the stalled observer")
+	}
+	close(release)
+	<-expired
+	if snapshots.last().NativeRunnerReady {
+		t.Fatal("expired readiness was not durably observed")
+	}
+	session.disconnect()
+	if err := <-serveResult; !errors.Is(err, ErrAgentDisconnected) {
+		t.Fatalf("serve result = %v", err)
+	}
+}
+
+func TestAgentBrokerReadinessLeaseExpiringBeforeSnapshotAckStillRevokesCapacity(t *testing.T) {
+	snapshots := &recordingSnapshotConsumer{}
+	consumers := acceptingAgentConsumers(newRecordingUpdateConsumer())
+	consumers.Snapshot = snapshots
+	readiness, observed := observedReadinessConsumer(snapshots)
+	consumers.Readiness = readiness
+	broker := NewAgentBrokerWithOptions(1, consumers, AgentBrokerOptions{
+		ReadinessLease: 30 * time.Millisecond,
+	})
+	session := newFakeAgentSession("node-1")
+	serveResult := make(chan error, 1)
+	go func() {
+		serveResult <- broker.serveSession(context.Background(), session)
+	}()
+	session.send(brokerEnvelope(t, "hello-1", transport.MessageHello, struct {
+		NodeID string `json:"nodeId"`
+	}{NodeID: "node-1"}))
+	assertBrokerAck(t, session, "hello-1")
+	// Hold the snapshot acknowledgement until the lease has run out.
+	acknowledge := make(chan struct{})
+	session.setWriteBlock(acknowledge)
+	session.send(brokerEnvelope(t, "snapshot-1", transport.MessageSnapshot, AgentSnapshot{
+		NodeID:            "node-1",
+		OS:                domain.OSLinux,
+		Arch:              domain.ArchAMD64,
+		NativeRunnerReady: true,
+	}))
+	if awaitReadinessObservation(t, observed) {
+		t.Fatal("lease expiry durably observed a ready node")
+	}
+	close(acknowledge)
+	assertBrokerAck(t, session, "snapshot-1")
+	eventuallyBroker(t, func() bool { return broker.ConnectedCount() == 1 })
+	// No heartbeat follows: the node must not regain capacity on its own.
+	snapshot, online, _ := broker.Readiness("node-1")
+	if !online || snapshot.NativeRunnerReady {
+		t.Fatalf("expired readiness = online:%t ready:%t", online, snapshot.NativeRunnerReady)
+	}
+	session.disconnect()
+	if err := <-serveResult; !errors.Is(err, ErrAgentDisconnected) {
+		t.Fatalf("serve result = %v", err)
+	}
+}
+
+// expireBrokerReadinessLease runs the lease callback for the node's currently
+// armed generation, at a point the caller chooses instead of after a delay.
+func expireBrokerReadinessLease(t *testing.T, broker *AgentBroker, nodeID domain.NodeID) {
+	t.Helper()
+	actor, ok := broker.session(nodeID)
+	if !ok {
+		t.Errorf("node %q has no ready session to expire", nodeID)
+		return
+	}
+	actor.stateMu.Lock()
+	generation := actor.readinessGeneration
+	actor.stateMu.Unlock()
+	actor.expireReadiness(generation)
 }
 
 func TestAgentBrokerHealthyHeartbeatRenewsLeaseWithoutCancelingLongPollContext(t *testing.T) {
