@@ -834,6 +834,17 @@ func (broker *AgentBroker) recordProjection(actor *agentSessionActor) error {
 }
 
 func (broker *AgentBroker) currentProjectedActor(actor *agentSessionActor) bool {
+	if !broker.activatedProjectedActor(actor) {
+		return false
+	}
+	actor.stateMu.Lock()
+	defer actor.stateMu.Unlock()
+	return actor.readyAcked && !actor.terminated
+}
+
+// activatedProjectedActor reports whether actor still owns the node's durable
+// projection, whether or not its snapshot acknowledgement has completed.
+func (broker *AgentBroker) activatedProjectedActor(actor *agentSessionActor) bool {
 	broker.mu.RLock()
 	defer broker.mu.RUnlock()
 	if broker.closed ||
@@ -843,7 +854,7 @@ func (broker *AgentBroker) currentProjectedActor(actor *agentSessionActor) bool 
 	}
 	actor.stateMu.Lock()
 	defer actor.stateMu.Unlock()
-	return actor.readyAcked && !actor.terminated
+	return !actor.terminated
 }
 
 func (broker *AgentBroker) beginSnapshotCapture(actor *agentSessionActor) error {
@@ -1441,10 +1452,17 @@ func (actor *agentSessionActor) armReadinessLeaseLocked(receivedAt time.Time) {
 	})
 }
 
+// expireReadiness revokes the readiness whose lease generation armed the timer.
+// The lease starts when the snapshot or heartbeat is received, so it can run out
+// before the snapshot acknowledgement completes; that expiry must still revoke,
+// because nothing re-arms it if the Agent then stops sending heartbeats.
+//
+// Waiters on the readiness context are released before the durable revocation
+// commits. The release is not evidence that the observer has recorded it.
 func (actor *agentSessionActor) expireReadiness(generation uint64) {
 	lifecycle := actor.broker.nodeLifecycleLock(actor.nodeID)
 	lifecycle.Lock()
-	if !actor.broker.currentProjectedActor(actor) {
+	if !actor.broker.activatedProjectedActor(actor) {
 		lifecycle.Unlock()
 		return
 	}
