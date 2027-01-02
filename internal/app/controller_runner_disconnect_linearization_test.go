@@ -50,7 +50,7 @@ func (state *disconnectLinearizationStore) CommitGitHubQueueMessage(
 // between the poll's readiness read and the claim transaction.
 type claimLinearizationFixture struct {
 	controllerStore *store.ControllerStore
-	projection      *reconcile.Projection
+	projection      *reconcile.Controller
 	broker          *AgentBroker
 	epoch           domain.ControllerEpoch
 	runtimeBinding  store.GitHubTargetRuntimeBinding
