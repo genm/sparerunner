@@ -44,15 +44,30 @@ func (state *disconnectLinearizationStore) CommitGitHubQueueMessage(
 	)
 }
 
-func TestControllerRunnerDisconnectAfterReadinessBeforeClaimTransactionRejectsStaleAuthority(
-	t *testing.T,
-) {
-	const (
-		nodeID     domain.NodeID          = "00000000000000000000000000000001"
-		targetID   domain.TargetID        = "target-disconnect-linearization"
-		profileID  domain.RunnerProfileID = "profile-disconnect-linearization"
-		scaleSetID store.ScaleSetID       = 7
-	)
+// claimLinearizationFixture is a ready, store-backed node whose readiness only
+// changes when a test changes it. The Agent sends no heartbeats, so the lease is
+// far longer than any run: on a slow host the default four seconds could expire
+// between the poll's readiness read and the claim transaction.
+type claimLinearizationFixture struct {
+	controllerStore *store.ControllerStore
+	projection      *reconcile.Controller
+	broker          *AgentBroker
+	epoch           domain.ControllerEpoch
+	runtimeBinding  store.GitHubTargetRuntimeBinding
+	agentSnapshot   AgentSnapshot
+	agentSession    *fakeAgentSession
+	serveResult     <-chan error
+}
+
+const (
+	linearizationNodeID     domain.NodeID          = "00000000000000000000000000000001"
+	linearizationTargetID   domain.TargetID        = "target-disconnect-linearization"
+	linearizationProfileID  domain.RunnerProfileID = "profile-disconnect-linearization"
+	linearizationScaleSetID store.ScaleSetID       = 7
+)
+
+func newClaimLinearizationFixture(t *testing.T) claimLinearizationFixture {
+	t.Helper()
 	ctx := context.Background()
 	privateDirectory := filepath.Join(t.TempDir(), "private")
 	if err := os.Mkdir(privateDirectory, 0o700); err != nil {
@@ -66,13 +81,13 @@ func TestControllerRunnerDisconnectAfterReadinessBeforeClaimTransactionRejectsSt
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer controllerStore.Close()
+	t.Cleanup(func() { _ = controllerStore.Close() })
 
 	epoch, err := controllerStore.AdvanceEpoch(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	enrollOfflineCapacityNode(t, controllerStore, nodeID, epoch, 1)
+	enrollOfflineCapacityNode(t, controllerStore, linearizationNodeID, epoch, 1)
 	restart, err := controllerStore.RestartSnapshot(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -84,7 +99,7 @@ func TestControllerRunnerDisconnectAfterReadinessBeforeClaimTransactionRejectsSt
 	if _, err := controllerStore.ConfigureRunnerProfile(
 		ctx,
 		store.RunnerProfileUpdatePolicy{
-			ProfileID:     profileID,
+			ProfileID:     linearizationProfileID,
 			VersionPolicy: domain.RunnerVersionAutoUpdate,
 			RunnerVersion: runner.OfficialRunnerVersion,
 			Revision:      1,
@@ -93,9 +108,9 @@ func TestControllerRunnerDisconnectAfterReadinessBeforeClaimTransactionRejectsSt
 		t.Fatal(err)
 	}
 	runtimeBinding := store.GitHubTargetRuntimeBinding{
-		TargetID:   targetID,
-		ScaleSetID: scaleSetID,
-		ProfileID:  profileID,
+		TargetID:   linearizationTargetID,
+		ScaleSetID: linearizationScaleSetID,
+		ProfileID:  linearizationProfileID,
 	}
 	if _, err := controllerStore.ConfigureGitHubTargetRuntimeBinding(
 		ctx,
@@ -105,7 +120,7 @@ func TestControllerRunnerDisconnectAfterReadinessBeforeClaimTransactionRejectsSt
 	}
 	if _, err := controllerStore.RecordGitHubScaleSetSessionSuccess(
 		ctx,
-		scaleSetID,
+		linearizationScaleSetID,
 	); err != nil {
 		t.Fatal(err)
 	}
@@ -119,10 +134,12 @@ func TestControllerRunnerDisconnectAfterReadinessBeforeClaimTransactionRejectsSt
 		t.Fatal(err)
 	}
 	consumers.Snapshot = snapshotConsumer
-	broker := NewAgentBroker(epoch, consumers)
-	defer broker.Close()
+	broker := NewAgentBrokerWithOptions(epoch, consumers, AgentBrokerOptions{
+		ReadinessLease: time.Hour,
+	})
+	t.Cleanup(broker.Close)
 	agentSnapshot := AgentSnapshot{
-		NodeID:             nodeID,
+		NodeID:             linearizationNodeID,
 		OS:                 domain.OSLinux,
 		Arch:               domain.ArchAMD64,
 		RunnerVersion:      runner.OfficialRunnerVersion,
@@ -134,10 +151,96 @@ func TestControllerRunnerDisconnectAfterReadinessBeforeClaimTransactionRejectsSt
 		broker,
 		agentSnapshot,
 	)
+	return claimLinearizationFixture{
+		controllerStore: controllerStore,
+		projection:      projection,
+		broker:          broker,
+		epoch:           epoch,
+		runtimeBinding:  runtimeBinding,
+		agentSnapshot:   agentSnapshot,
+		agentSession:    agentSession,
+		serveResult:     serveResult,
+	}
+}
+
+func (fixture claimLinearizationFixture) coordinator(
+	t *testing.T,
+	stateStore controllerRunnerStore,
+	githubSession *runnerCoordinatorFakeSession,
+) *ControllerRunnerCoordinator {
+	t.Helper()
+	coordinator, err := NewControllerRunnerCoordinator(
+		stateStore,
+		githubSession,
+		fixture.broker,
+		newRunnerCoordinatorFakeLifecycle(),
+		ControllerRunnerConfig{
+			ScaleSetID:      github.ScaleSetID(linearizationScaleSetID),
+			TargetID:        linearizationTargetID,
+			Scope:           "owner/repo",
+			ScopeKind:       domain.TargetRepository,
+			RunnerProfileID: linearizationProfileID,
+			VersionPolicy:   domain.RunnerVersionAutoUpdate,
+			NodeID:          linearizationNodeID,
+			ControllerEpoch: fixture.epoch,
+			Reconciler:      fixture.projection,
+		},
+		nil,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return coordinator
+}
+
+// assertUnclaimed proves the stale authority created no claim, kept the slot
+// free and never acknowledged or acquired the job.
+func (fixture claimLinearizationFixture) assertUnclaimed(
+	t *testing.T,
+	githubSession *runnerCoordinatorFakeSession,
+) {
+	t.Helper()
+	ctx := context.Background()
+	if _, found, err := fixture.controllerStore.GitHubClaim(
+		ctx,
+		linearizationScaleSetID,
+		testControllerRunnerMessage().Jobs[0].RunnerRequestID,
+	); err != nil || found {
+		t.Fatalf("claim after stale authority = found:%t error:%v", found, err)
+	}
+	capacity, err := fixture.controllerStore.GitHubSingleSlotCapacity(
+		ctx,
+		store.SingleSlotBinding{
+			TargetID: linearizationTargetID,
+			NodeID:   linearizationNodeID,
+			Slot:     0,
+		},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if capacity != 1 || githubSession.deleteCalls != 0 ||
+		githubSession.acquireCalls != 0 {
+		t.Fatalf(
+			"stale authority slot/ack/acquire = %d/%d/%d",
+			capacity,
+			githubSession.deleteCalls,
+			githubSession.acquireCalls,
+		)
+	}
+}
+
+func TestControllerRunnerDisconnectAfterReadinessBeforeClaimTransactionRejectsStaleAuthority(
+	t *testing.T,
+) {
+	ctx := context.Background()
+	fixture := newClaimLinearizationFixture(t)
+	controllerStore, runtimeBinding := fixture.controllerStore, fixture.runtimeBinding
+	agentSession, serveResult := fixture.agentSession, fixture.serveResult
 	beforeDisconnect, err := controllerStore.ReadGitHubPollState(
 		ctx,
 		runtimeBinding,
-		nodeID,
+		linearizationNodeID,
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -161,34 +264,14 @@ func TestControllerRunnerDisconnectAfterReadinessBeforeClaimTransactionRejectsSt
 		afterDisconnect, readErr = controllerStore.ReadGitHubPollState(
 			context.Background(),
 			runtimeBinding,
-			nodeID,
+			linearizationNodeID,
 		)
 		if readErr != nil {
 			t.Fatal(readErr)
 		}
 	}
 	githubSession := newRunnerCoordinatorFakeSession(testControllerRunnerMessage())
-	coordinator, err := NewControllerRunnerCoordinator(
-		stateStore,
-		githubSession,
-		broker,
-		newRunnerCoordinatorFakeLifecycle(),
-		ControllerRunnerConfig{
-			ScaleSetID:      github.ScaleSetID(scaleSetID),
-			TargetID:        targetID,
-			Scope:           "owner/repo",
-			ScopeKind:       domain.TargetRepository,
-			RunnerProfileID: profileID,
-			VersionPolicy:   domain.RunnerVersionAutoUpdate,
-			NodeID:          nodeID,
-			ControllerEpoch: epoch,
-			Reconciler:      projection,
-		},
-		nil,
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
+	coordinator := fixture.coordinator(t, stateStore, githubSession)
 
 	if message, err := coordinator.PollOnce(ctx); !errors.Is(
 		err,
@@ -214,34 +297,8 @@ func TestControllerRunnerDisconnectAfterReadinessBeforeClaimTransactionRejectsSt
 			afterDisconnect.ClaimAuthority.Agent,
 		)
 	}
-	if _, found, err := controllerStore.GitHubClaim(
-		ctx,
-		scaleSetID,
-		testControllerRunnerMessage().Jobs[0].RunnerRequestID,
-	); err != nil || found {
-		t.Fatalf("claim after stale authority = found:%t error:%v", found, err)
-	}
-	capacity, err := controllerStore.GitHubSingleSlotCapacity(
-		ctx,
-		store.SingleSlotBinding{
-			TargetID: targetID,
-			NodeID:   nodeID,
-			Slot:     0,
-		},
-	)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if capacity != 1 || githubSession.deleteCalls != 0 ||
-		githubSession.acquireCalls != 0 {
-		t.Fatalf(
-			"post-disconnect slot/ack/acquire = %d/%d/%d",
-			capacity,
-			githubSession.deleteCalls,
-			githubSession.acquireCalls,
-		)
-	}
-	admission, err := projection.Admission(nodeID)
+	fixture.assertUnclaimed(t, githubSession)
+	admission, err := fixture.projection.Admission(linearizationNodeID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -251,7 +308,7 @@ func TestControllerRunnerDisconnectAfterReadinessBeforeClaimTransactionRejectsSt
 
 	// The full journal identity remains last-known evidence; only liveness and
 	// its revision change on disconnect.
-	wantDigest, err := transport.AgentSnapshotDigest(agentSnapshot)
+	wantDigest, err := transport.AgentSnapshotDigest(fixture.agentSnapshot)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -261,5 +318,78 @@ func TestControllerRunnerDisconnectAfterReadinessBeforeClaimTransactionRejectsSt
 			afterDisconnect.ClaimAuthority.Agent.SnapshotDigest,
 			wantDigest,
 		)
+	}
+}
+
+// A lease that runs out while a poll is in flight is the other way readiness is
+// lost under a claim. Neither point may create one.
+func TestControllerRunnerReadinessLeaseExpiryDuringPollRejectsStaleAuthority(t *testing.T) {
+	t.Run("during the long poll", func(t *testing.T) {
+		fixture := newClaimLinearizationFixture(t)
+		githubSession := newRunnerCoordinatorFakeSession(testControllerRunnerMessage())
+		githubSession.poll = func(ctx context.Context, _ int) (*github.Message, error) {
+			expireClaimLinearizationLease(t, fixture)
+			// The job arrives anyway, after the readiness change has
+			// interrupted the poll.
+			select {
+			case <-ctx.Done():
+			case <-time.After(3 * time.Second):
+				t.Error("lease expiry did not interrupt the long poll")
+			}
+			return testControllerRunnerMessage(), nil
+		}
+		coordinator := fixture.coordinator(t, fixture.controllerStore, githubSession)
+
+		// An interrupted poll is not a failure: the caller re-evaluates capacity.
+		if message, err := coordinator.PollOnce(context.Background()); err != nil || message != nil {
+			t.Fatalf("poll across lease expiry = (%#v, %v)", message, err)
+		}
+		fixture.assertUnclaimed(t, githubSession)
+	})
+
+	t.Run("before the claim transaction", func(t *testing.T) {
+		fixture := newClaimLinearizationFixture(t)
+		githubSession := newRunnerCoordinatorFakeSession(testControllerRunnerMessage())
+		stateStore := &disconnectLinearizationStore{ControllerStore: fixture.controllerStore}
+		stateStore.beforeCommit = func(store.SingleSlotBinding) {
+			expireClaimLinearizationLease(t, fixture)
+		}
+		coordinator := fixture.coordinator(t, stateStore, githubSession)
+
+		if message, err := coordinator.PollOnce(context.Background()); !errors.Is(
+			err,
+			ErrGitHubAvailableUnclaimed,
+		) || message != nil {
+			t.Fatalf("poll across lease expiry = (%#v, %v)", message, err)
+		}
+		fixture.assertUnclaimed(t, githubSession)
+	})
+}
+
+// expireClaimLinearizationLease runs the broker's lease callback at a point the
+// test chooses and confirms the revocation reached the store.
+func expireClaimLinearizationLease(t *testing.T, fixture claimLinearizationFixture) {
+	t.Helper()
+	actor, ok := fixture.broker.session(linearizationNodeID)
+	if !ok {
+		t.Error("no ready session to expire")
+		return
+	}
+	actor.stateMu.Lock()
+	generation := actor.readinessGeneration
+	actor.stateMu.Unlock()
+	actor.expireReadiness(generation)
+
+	state, err := fixture.controllerStore.ReadGitHubPollState(
+		context.Background(),
+		fixture.runtimeBinding,
+		linearizationNodeID,
+	)
+	if err != nil {
+		t.Error(err)
+		return
+	}
+	if state.ClaimAuthority.Agent.NativeRunnerReady {
+		t.Errorf("expired lease left durable authority ready: %#v", state.ClaimAuthority.Agent)
 	}
 }
